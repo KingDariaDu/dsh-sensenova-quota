@@ -1,0 +1,20 @@
+# @local/sensenova-quota — bundle patch.
+#
+# The console token is NOT configured here. Open the plugin card on the
+# Plugins page and sign in once: the Host logs in through the console's own
+# OIDC flow, keeps the account in the DSH credentials service, and renews the
+# token on its own. See docs/DETAIL.md.
+- insert:
+    - id: sensenova-quota
+      name: '@local/sensenova-quota'
+      config:
+        # Console origin. Override only for an enterprise mirror / staging tenant.
+        consoleBase: https://platform.sensenova.cn
+        # How often the panel asks the Host again, in seconds.
+        pollSeconds: 60
+        # Deadline for one console call, in milliseconds.
+        consoleTimeoutMs: 15000
+        # Renew the console token this many seconds before expiry.
+        tokenSkewSeconds: 120
+        # Extra host names this Host answers as, beyond loopback defaults.
+        # allowedHosts: []

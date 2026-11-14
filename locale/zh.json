@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "SenseNova 控制台余量",
+    "description": "登录商汤日日新（SenseNova）控制台后，在会话输入框旁实时显示 Token Plan 余量。",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": {
+    "title": "连接商汤控制台",
+    "register": "还没有账号？前往官网注册，免费开通 Token Plan 额度",
+    "username": "账号",
+    "password": "密码",
+    "show": "显示",
+    "hide": "隐藏",
+    "submit": "登录",
+    "submitting": "登录中…",
+    "forget": "清除已保存的账号",
+    "refreshing": "刷新中…",
+    "refresh": "刷新",
+    "updated": "更新于 {time}",
+    "loading": "加载中…",
+    "error": "读取失败：{error}",
+    "notConfigured": "还没有配置控制台账号。",
+    "jwtExpired": "控制台令牌已失效，且无法用已保存的 refresh_token 续期。请重新登录一次。",
+    "consoleTransient": "商汤控制台暂时无法读取，通常下一次自动刷新即可恢复。",
+    "hostNotAdmitted": "面板是从本插件不提供服务的地址打开的（Host: {host}）。请从 localhost 打开。",
+    "plan": "套餐",
+    "window5h": "5 小时窗口",
+    "window7d": "7 天窗口",
+    "limit": "额度",
+    "used": "已用",
+    "remaining": "剩余",
+    "percent": "已用 {percent}%",
+    "resetAt": "重置于 {time}",
+    "grant": "返赠余额 {balance}",
+    "grantExpiry": "返赠余额到期 {time}（{balance}）",
+    "dedicated": "专属池",
+    "default": "通用池",
+    "modelLine": "本模型计入此池",
+    "modelFallback": "本模型未列入任何池，按平台顺序取第一个池",
+    "noPool": "该模型不在 Token Plan 额度池内"
+  },
+  "composer": {
+    "pillTitle": "商汤 Token Plan 额度",
+    "pool5h": "5 小时",
+    "pool7d": "每周",
+    "stale": "上次数据",
+    "noPool": "该模型不在 Token Plan 额度池内",
+    "quotaUnknown": "额度未知（未能读到控制台数据）",
+    "resetAt": "重置于",
+    "prefix": "商汤"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "SenseNova console quota",
+    "description": "Sign in to the SenseNova (SenseNova) console and see your Token Plan quota live next to the composer.",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": {
+    "title": "Connect SenseNova console",
+    "register": "No account yet? Register and get a free Token Plan quota",
+    "username": "Username",
+    "password": "Password",
+    "show": "Show",
+    "hide": "Hide",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "forget": "Forget saved account",
+    "refreshing": "Refreshing…",
+    "refresh": "Refresh",
+    "updated": "Updated {time}",
+    "loading": "Loading…",
+    "error": "Read failed: {error}",
+    "notConfigured": "No console account configured yet.",
+    "jwtExpired": "The console token expired and could not be renewed with the saved refresh_token. Sign in again.",
+    "consoleTransient": "The SenseNova console is temporarily unreadable; the next auto refresh usually recovers.",
+    "hostNotAdmitted": "The panel was opened from an address this plugin does not serve (Host: {host}). Open it from localhost.",
+    "plan": "Plan",
+    "window5h": "5-hour window",
+    "window7d": "7-day window",
+    "limit": "Limit",
+    "used": "Used",
+    "remaining": "Remaining",
+    "percent": "{percent}% used",
+    "resetAt": "Resets at {time}",
+    "grant": "Grant balance {balance}",
+    "grantExpiry": "Grant expires {time} ({balance})",
+    "dedicated": "Dedicated pool",
+    "default": "General pool",
+    "modelLine": "This model is counted in this pool",
+    "modelFallback": "This model names no pool; the first pool is shown",
+    "noPool": "This model is not in any Token Plan pool"
+  },
+  "composer": {
+    "pillTitle": "SenseNova Token Plan quota",
+    "pool5h": "5h",
+    "pool7d": "Weekly",
+    "stale": "Stale",
+    "noPool": "This model is not in any Token Plan pool",
+    "quotaUnknown": "Quota unknown (could not read the console)",
+    "resetAt": "Resets",
+    "prefix": "SenseNova"
+  }
+}

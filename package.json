@@ -1,0 +1,59 @@
+{
+  "name": "@local/sensenova-quota",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "displayName": "SenseNova 控制台余量",
+  "description": "登录商汤日日新（SenseNova）控制台后，在会话输入框旁实时显示 Token Plan 余量，并在插件页提供登录与明细卡片。",
+  "icon": "./icon.svg",
+  "main": "./index.js",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "sensenova",
+    "token-plan",
+    "quota",
+    "usage",
+    "credits"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dby/dsh-sensenova-quota.git"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
