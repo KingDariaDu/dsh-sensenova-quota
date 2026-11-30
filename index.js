@@ -645,6 +645,9 @@ class TokenStore {
       expiresAt: grant?.expiresAt ?? null,
       hasRefresh: Boolean(grant?.refreshToken),
       rejected: this.rejected.has(grant?.accessToken ?? ''),
+      // Opt-in auto-recovery: whether SENSENOVA_PASSWORD is visible to the Host
+      // process. Mirrors the reference bundle's autoRecoverArmed.
+      autoRecoverArmed: String(process.env[PASSWORD_REF] ?? '').trim() !== '',
     };
   }
 
