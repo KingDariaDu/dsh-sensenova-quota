@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "SenseNova console quota",
-    "description": "Sign in to the SenseNova (SenseNova) console and see your Token Plan quota live next to the composer.",
+    "description": "Sign in to the SenseNova console and see your Token Plan quota live next to the composer.",
     "detail": "docs/DETAIL.md"
   },
   "panel": {

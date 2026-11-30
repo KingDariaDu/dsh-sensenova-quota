@@ -1,10 +1,16 @@
 # dsh-sensenova-quota
 
-> 登录商汤日日新（SenseNova）控制台后，在 DSH 会话输入框旁实时显示 Token Plan 余量（5 小时 / 7 天窗口），并在左侧栏与插件页提供完整额度面板。令牌自动续期，密码不落盘。
+![preview](assets/preview.png)
 
-[安装](#安装) · [工作原理](#它是怎么工作的) · [颜色语义](#颜色语义) · [配置](#配置) · [安全](#安全) · [许可](#许可)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-22b573?style=flat-square)](package.json)
+[![DSH plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-1c64f2?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 
-[![MIT license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+> **中文** ｜ [English](#english)
+
+登录商汤日日新（SenseNova）控制台后，在 DSH 会话输入框旁**实时显示 Token Plan 余量**（5 小时 / 7 天窗口），并在左侧栏与插件页提供完整额度面板。令牌自动续期，密码不落盘。
+
+[功能](#功能) · [安装](#安装) · [工作原理](#它是怎么工作的) · [颜色语义](#颜色语义) · [配置](#配置) · [安全](#安全) · [许可](#许可)
 
 **一句话**：把商汤控制台自己的额度口径搬进 DeepSeek Harness，写代码时不用切网页就能盯住 5 小时与每周的积分窗口还剩多少。
 
@@ -63,6 +69,9 @@ export SENSENOVA_PASSWORD="<你的控制台密码>"
 
 Host 在后台用商汤标准登录拿令牌并自动续期；面板打开时轮询一个只读本地路由（默认每 60 秒），关掉即停。
 
+- `GET /api/sensenova-quota/snapshot` — 只读快照：账号状态 + 各额度池的 5h/7d 窗口。
+- `POST /api/sensenova-quota/account` — `login` / `forget`。
+
 协议细节（OIDC/PKCE、密码 JWE 封包、跳转链）参考自社区项目：
 
 - [eghrhegpe/dsh-connect-sensenova-token-plan](https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan)（MIT）
@@ -106,8 +115,127 @@ Host 在后台用商汤标准登录拿令牌并自动续期；面板打开时轮
 - 面板显示的是**控制台自己的口径**，与网页控制台一致；不代你操作账务（不改套餐、不代扣积分、不碰 Key 明文）。
 - 登录流程会经过多个跳转（`platform.sensenova.cn` → `iam.sensecoreapi.cn` → `signin.sensecore.cn`），需要能访问上述域名；若控制台改版，流程可能失效。
 - 免费额度的 `grant_balance` 为平台返赠，非「已用」列；插件按平台返回的原样展示。
-- 若 refresh_token 失效（返回 401/403），插件会提示重新登录，而不是静默显示旧数据。
+- 若 refresh_token 失效且环境变量 `SENSENOVA_PASSWORD` 已设置，插件会自动重登；未设置时提示重新登录。
 
 ## 许可
 
 MIT License。协议与数据形状参考自上述社区项目（各自 MIT / 见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+
+---
+
+<a id="english"></a>
+
+# dsh-sensenova-quota
+
+> [中文](#dsh-sensenova-quota) ｜ **English**
+
+After signing in to the SenseNova console, this plugin shows your **Token Plan quota live next to the composer** (5-hour and 7-day windows), with a full quota panel in the sidebar and on the Plugins page. Tokens renew themselves; the password is never written to disk.
+
+**In one line**: it moves the SenseNova console's own quota view into DeepSeek Harness, so you can watch how much of your 5-hour and weekly credit windows remain without leaving the editor.
+
+## Features
+
+- **Quota pill by the composer** (`conversation.input.right`): shows the 5-hour / weekly usage of the pool your current model belongs to, with a status dot colored by the tightest window; hover or click to expand a card with limit, used, remaining, reset time and grant balance.
+- **Sidebar entry** (`sidebar.panellist` + `main`): one click on the chart icon in the left rail opens the full panel — no need to drill into the Plugins detail page.
+- **Plugins-page card** (`plugins.bundle.config`): sign-in form + per-pool detail cards + refresh + forget account.
+- **Automatic renewal**: the Host signs in through the console's own OIDC authorization-code + PKCE flow and stores the access/refresh tokens in the DSH credentials service; the token is renewed with the refresh token shortly before expiry, so you never re-enter the password.
+- **Password-less auto recovery**: if the refresh token is revoked and the `SENSENOVA_PASSWORD` environment variable is set, the plugin **logs in again on its own** with the stored username + environment password instead of interrupting your work; without it, you are asked to sign in.
+- **Password never persisted**: the password is used only to seal a one-shot JWE login submission, then discarded — only console tokens are kept.
+- **Bilingual**: follows the DSH interface language (zh / en).
+
+## Install
+
+### Option 1 — straight from git (recommended)
+
+In the DSH sidebar, **Plugins → Add plugin**, and paste the repository URL:
+
+```
+https://github.com/KingDariaDu/dsh-sensenova-quota
+```
+
+Or from the command line:
+
+```powershell
+dsh plugin --profile desktop add https://github.com/KingDariaDu/dsh-sensenova-quota
+```
+
+Then **fully quit and restart DSH** (including the tray).
+
+### Option 2 — from a local directory
+
+```powershell
+git clone https://github.com/KingDariaDu/dsh-sensenova-quota.git
+# point Plugins -> Add plugin at that directory, or:
+dsh plugin --profile desktop add <path-to-directory>
+```
+
+> If you also have the reference plugin [`dsh-connect-sensenova-token-plan`](https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan) installed, this bundle **shares its console login** (the same grant and renewal chain). No duplicate sign-in, no conflicts.
+
+First use: open the **Plugins** page (or click the chart icon in the left rail), enter your console credentials under "Connect SenseNova console", and sign in. The quota pill then appears at the right of every composer.
+
+### Optional: password-less auto recovery
+
+```powershell
+# Windows
+setx SENSENOVA_PASSWORD <your-console-password>
+# macOS / Linux
+export SENSENOVA_PASSWORD="<your-console-password>"
+```
+
+**Fully quit and restart DSH afterwards** (`setx` only affects new processes). Even if the refresh token dies, the plugin logs back in on its own and nothing interrupts your work. **The password is never written to disk or logs** — it is used only for the one-shot login request and then discarded.
+
+## How it works
+
+The Host obtains and renews tokens in the background using the console's own standard sign-in; while a panel is open it polls a read-only local route (every 60 s by default) and stops as soon as the panel closes.
+
+- `GET /api/sensenova-quota/snapshot` — read-only snapshot: account state + each pool's 5h/7d windows.
+- `POST /api/sensenova-quota/account` — `login` / `forget`.
+
+The protocol details (OIDC/PKCE, JWE password sealing, redirect walk) were ported from the community projects:
+
+- [eghrhegpe/dsh-connect-sensenova-token-plan](https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan) (MIT)
+- [shaobingtongzhi/sensenova-usage-dashboard](https://github.com/shaobingtongzhi/sensenova-usage-dashboard)
+
+## Color semantics
+
+The progress bars and percentage text are **not decoration** — they are a semantic hint about how much is left, using DSH's own state color tokens (`--dsw-alias-state-*`), so they adapt to light/dark automatically:
+
+| State | Threshold (used) | Color | Meaning |
+| --- | --- | --- | --- |
+| `ok` | `< 80%` | green (`state-success-primary`) | ≥ 20% left, comfortable |
+| `low` | `80% ~ 99%` | amber (`state-warn-primary`) | ≤ 20% left, start planning |
+| `exhausted` | `≥ 100%` | red (`state-error-primary`) | spent — switch models or wait for reset |
+
+- **Tightest window wins**: the pill's status dot takes the worse of the 5-hour and weekly windows (`worseTier`), so a full 5-hour window is not reported as "comfortable" just because the week still has room.
+- **Perceivable thresholds**: 80% is the "plan now that 20% remains" line, 100% is hard exhaustion; both live in `tierOf` in `client.js` and are yours to tune.
+- **Same color, same meaning**: green = fine, amber = warning, red = error — consistent with DSH's built-in components, so there is nothing new to learn.
+
+## Configuration
+
+Row config (defaults in `cordis.patch.yml`, overridable under Settings → Plugins → Plugin config):
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `consoleBase` | `https://platform.sensenova.cn` | Console origin (override for an enterprise mirror / staging tenant). |
+| `pollSeconds` | `60` | How often the panel asks the Host again, in seconds — also the console request cache duration. |
+| `consoleTimeoutMs` | `15000` | Deadline for one console call, in milliseconds. |
+| `tokenSkewSeconds` | `120` | How many seconds before expiry to renew the token. |
+| `allowedHosts` | `[]` | Extra host names this Host answers as (loopback defaults are already included). |
+
+## Security
+
+- Login requests originate from `platform.sensenova.cn` (CSRF cookie domain binding) and are handled entirely by the Host inside `webServer`.
+- The password is sealed with RSA-OAEP + AES-256-GCM into a compact JWE (JWKS key `public:hydra.openid.id-token`) for a single IAM login call.
+- Routes are guarded by a trust fence: the `Host` header must be on the allowlist, and any `Origin` must match it (prevents DNS rebinding and cross-site forgery).
+- Credentials live only in the DSH credentials service, record key `dsh-connect-sensenova-token-plan/sensenova-console` (shared login chain with the reference plugin; concurrent rotation is CAS-guarded via `modifyRecord`). No plaintext credential files, no debug logging.
+
+## Boundaries & known issues
+
+- The panel shows the **console's own numbers**, identical to the web console. It does not operate on your account (no plan changes, no spending credits, never touches key material).
+- The login flow walks several redirects (`platform.sensenova.cn` → `iam.sensecoreapi.cn` → `signin.sensecore.cn`) and needs those domains reachable; if the console changes, the flow may break.
+- The free tier's `grant_balance` is a platform grant, not a "used" figure; it is displayed exactly as the platform returns it.
+- If the refresh token is revoked and `SENSENOVA_PASSWORD` is set, the plugin re-logs in automatically; otherwise it asks you to sign in again rather than showing stale data.
+
+## License
+
+MIT. The protocol and data shapes were referenced from the community projects above (each MIT — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
