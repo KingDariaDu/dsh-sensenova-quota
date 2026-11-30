@@ -1,7 +1,6 @@
 {
-  "name": "@local/sensenova-quota",
+  "name": "dsh-sensenova-quota",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
   "displayName": "SenseNova 控制台余量",
   "description": "登录商汤日日新（SenseNova）控制台后，在会话输入框旁实时显示 Token Plan 余量，并在插件页提供登录与明细卡片。",
@@ -49,11 +48,35 @@
     }
   },
   "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.2 <5.0.0",
+    "@deepseek-ai/dsh-client-locale": ">=0.1.5 <0.3",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.1.5 <0.3",
+    "@deepseek-ai/dsh-credentials": ">=0.1.5 <0.3",
+    "@deepseek-ai/dsh-host-webserver": ">=0.1.5 <0.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-locale": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-renderer": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-credentials": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-host-webserver": {
+      "optional": true
+    }
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dby/dsh-sensenova-quota.git"
+    "url": "git+https://github.com/KingDariaDu/dsh-sensenova-quota.git"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.19.0 || >=24.0.0"
   }
 }

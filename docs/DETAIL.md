@@ -1,4 +1,4 @@
-# SenseNova 控制台余量（@local/sensenova-quota）
+# SenseNova 控制台余量（dsh-sensenova-quota）
 
 在商汤日日新（SenseNova）控制台登录后，于会话输入框旁实时显示 Token Plan 余量（5 小时窗口与 7 天窗口），并在「插件」页提供登录表单与每个额度池的明细卡片。
 

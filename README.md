@@ -14,20 +14,50 @@
 - **左侧栏入口**（`sidebar.panellist` + `main`）：左栏图表图标点击即开完整面板，无需进「插件」详情页。
 - **插件页卡片**（`plugins.bundle.config`）：登录表单 + 每个额度池的明细卡片 + 刷新 + 清除账号。
 - **自动续期**：Host 侧用商汤控制台自身的 OIDC 授权码 + PKCE 流程登录，将 access_token / refresh_token 存入 DSH 凭据服务；令牌过期前自动用 refresh_token 续期，无需再次输入密码。
+- **环境密码自动重登**：若 refresh_token 被吊销且已设置环境变量 `SENSENOVA_PASSWORD`，插件会用已存用户名 + 环境密码**自动重新登录**，不打断使用；未设置时提示重新登录。
 - **密码不落盘**：密码仅在登录时用于 JWE 密封提交，随后即被丢弃，只保留控制台令牌。
 - **中英双语**：随 DSH 界面语言自动切换。
 
 ## 安装
 
-```powershell
-# 从 npm 发布后
-dsh plugin --profile web add dsh-sensenova-quota      # Web 端
-dsh plugin --profile desktop add dsh-sensenova-quota  # 桌面端
+### 方式一：从 git 仓库直接安装（推荐）
+
+在 DSH 侧边栏 **Plugins → Add plugin**，输入仓库地址即可：
+
+```
+https://github.com/KingDariaDu/dsh-sensenova-quota
 ```
 
-或者：侧边栏 **Plugins → Add plugin** 输入 `dsh-sensenova-quota` 安装。安装后**完全退出并重启 DSH**。
+或在命令行：
+
+```powershell
+dsh plugin --profile desktop add https://github.com/KingDariaDu/dsh-sensenova-quota
+```
+
+安装后**完全退出并重启 DSH**（含托盘）。
+
+### 方式二：从本地目录安装
+
+```powershell
+git clone https://github.com/KingDariaDu/dsh-sensenova-quota.git
+# 在 DSH 中通过 Plugins → Add plugin 指向该目录，或
+dsh plugin --profile desktop add <本地目录路径>
+```
+
+> 若你同时安装参考插件 [`dsh-connect-sensenova-token-plan`](https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan)，本插件与其**共用同一条控制台登录**（同一个 grant 与续期链），不会重复登录，也互不冲突。
 
 首次使用：打开 **Plugins** 页（或点左侧栏图表图标），在「连接商汤控制台」输入控制台账号密码，点击登录。成功后即可在任意会话输入框右侧看到余量药丸。
+
+### 可选：免密自动重登
+
+```powershell
+# Windows
+setx SENSENOVA_PASSWORD <你的控制台密码>
+# macOS / Linux
+export SENSENOVA_PASSWORD="<你的控制台密码>"
+```
+
+设置后**完全退出并重启 DSH**（`setx` 只影响新进程）。之后即使 refresh_token 失效，插件也会自动重新登录，不会打断使用。**密码永远不会被写入磁盘或日志**——仅用于一次性登录请求，之后即丢弃。
 
 ## 它是怎么工作的
 
@@ -69,7 +99,7 @@ Host 在后台用商汤标准登录拿令牌并自动续期；面板打开时轮
 - 登录请求从 `platform.sensenova.cn` 发起（CSRF cookie 域名绑定），全程由 Host 在 `webServer` 内处理。
 - 密码使用 RSA-OAEP + AES-256-GCM 密封成紧凑 JWE（JWKS 密钥 `public:hydra.openid.id-token`），仅用于一次性 IAM 登录请求。
 - 路由受信任围栏保护：`Host` 头必须在允许名单内，且任何 `Origin` 必须与 `Host` 一致（防止 DNS rebinding 与跨站伪造）。
-- 凭据只存于 DSH 凭据服务，record key 为 `sensenova-quota/grant`；不写任何明文凭据文件或调试日志。
+- 凭据只存于 DSH 凭据服务，record key 为 `dsh-connect-sensenova-token-plan/sensenova-console`（与参考插件共用同一条登录链，并发轮换经 CAS 保护的 `modifyRecord`）；不写任何明文凭据文件或调试日志。
 
 ## 边界与已知事项
 

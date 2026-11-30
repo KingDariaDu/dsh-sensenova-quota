@@ -1,5 +1,5 @@
 /**
- * @local/sensenova-quota — Client half.
+ * dsh-sensenova-quota — Client half.
  *
  * Registers locale dictionaries and UI mounts:
  *   - a quota pill in `conversation.input.right`,
@@ -13,13 +13,13 @@
  * transitions degrade). This mirrors the reference bundle's approach.
  */
 window.__ModuleLoader__.load({
-  id: '@local/sensenova-quota',
+  id: 'dsh-sensenova-quota',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
     const { useState, useEffect, useCallback, useRef } = React;
 
-    const NS = '@local/sensenova-quota';
+    const NS = 'dsh-sensenova-quota';
     const SNAPSHOT_PATH = '/api/sensenova-quota/snapshot';
     const ACCOUNT_PATH = '/api/sensenova-quota/account';
 

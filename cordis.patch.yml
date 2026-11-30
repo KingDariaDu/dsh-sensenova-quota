@@ -1,4 +1,4 @@
-# @local/sensenova-quota — bundle patch.
+# dsh-sensenova-quota — bundle patch.
 #
 # The console token is NOT configured here. Open the plugin card on the
 # Plugins page and sign in once: the Host logs in through the console's own
@@ -6,7 +6,7 @@
 # token on its own. See docs/DETAIL.md.
 - insert:
     - id: sensenova-quota
-      name: '@local/sensenova-quota'
+      name: 'dsh-sensenova-quota'
       config:
         # Console origin. Override only for an enterprise mirror / staging tenant.
         consoleBase: https://platform.sensenova.cn

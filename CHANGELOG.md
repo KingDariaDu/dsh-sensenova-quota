@@ -2,6 +2,14 @@
 
 All notable changes to this plugin are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+
+- Renamed the package from `@local/sensenova-quota` to **`dsh-sensenova-quota`** (unscoped, matching the community naming convention of `dsh-connect-sensenova-token-plan`), so the bundle can be published to npm and installed straight from git. Internal identifiers (`package.json` `name`, `index.js` `NAME`, `client.js` loader `id`/`NS`, `cordis.patch.yml` `name`) were renamed together; the HTTP routes `/api/sensenova-quota/*` are unchanged.
+- Repository URL corrected to `github.com/KingDariaDu/dsh-sensenova-quota`.
+- Dropped `"private": true` from `package.json` so the package is publishable.
+
 ## [1.0.0] - 2026-11-14
 
 ### Added

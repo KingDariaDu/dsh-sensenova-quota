@@ -1,5 +1,5 @@
 /**
- * @local/sensenova-quota — Host half.
+ * dsh-sensenova-quota — Host half.
  *
  * Signs in to the SenseNova console through its own OIDC authorization-code
  * flow (PKCE + JWE-sealed password), keeps the grant in the DSH credentials
@@ -13,7 +13,7 @@
  */
 import { createHash } from 'node:crypto';
 
-const NAME = '@local/sensenova-quota';
+const NAME = 'dsh-sensenova-quota';
 // B (user choice): share the login with the reference plugin
 // dsh-connect-sensenova-token-plan so both plugins use ONE console grant and
 // one refresh lifecycle. That plugin stores its grant under
