@@ -14,8 +14,16 @@
 import { createHash } from 'node:crypto';
 
 const NAME = '@local/sensenova-quota';
-const RECORD_KEY = 'sensenova-quota/grant';
+// B (user choice): share the login with the reference plugin
+// dsh-connect-sensenova-token-plan so both plugins use ONE console grant and
+// one refresh lifecycle. That plugin stores its grant under
+// 'dsh-connect-sensenova-token-plan/sensenova-console'; the payload shape is
+// identical (version 1, accessToken/refreshToken/expiresAt). Both plugins use
+// CAS-protected modifyRecord, so concurrent rotation is safe. If the reference
+// plugin is removed, point this back to 'sensenova-quota/grant'.
+const RECORD_KEY = 'dsh-connect-sensenova-token-plan/sensenova-console';
 const USERNAME_REF = 'SENSENOVA_USERNAME';
+const PASSWORD_REF = 'SENSENOVA_PASSWORD';
 
 const CONFIG_DEFAULTS = Object.freeze({
   consoleBase: 'https://platform.sensenova.cn',
@@ -405,8 +413,20 @@ async function refresh(refreshToken, cfg) {
   }
   const accessToken = tok?.access_token;
   if (!accessToken) {
-    const msg = tok?.error_description || tok?.error || JSON.stringify(tok);
-    throw new Error(`refresh 未返回 access_token：${msg}`);
+    const err = tok?.error || '';
+    const detail = tok?.error_description || err || JSON.stringify(tok);
+    // OAuth2: a dead (rotated/revoked) refresh token is reported as 400
+    // invalid_grant, or 401/403 on some endpoints. That token can never be
+    // revived — the stored grant must be purged so acquire() does not loop on
+    // it. Anything else (network, 5xx) is transient and the grant is kept.
+    const rejected = response.status === 400 && err === 'invalid_grant'
+      || response.status === 401
+      || response.status === 403;
+    const error = new Error(rejected
+      ? `refresh_token 已被拒绝（HTTP ${response.status}）：${detail}`
+      : `refresh 未返回 access_token：${detail}`);
+    error.code = rejected ? 'refresh_rejected' : 'refresh_failed';
+    throw error;
   }
   return {
     accessToken,
@@ -498,10 +518,12 @@ class TokenStore {
     if (backend !== null) {
       try {
         const resolved = await backend.resolve(USERNAME_REF).catch(() => undefined);
-        return String(resolved?.value ?? '');
+        const fromStore = String(resolved?.value ?? '');
+        if (fromStore !== '') return fromStore;
       } catch {}
     }
-    return '';
+    // Fallback to the environment, matching the reference bundle.
+    return String(process.env[USERNAME_REF] ?? '');
   }
 
   async rememberUsername(username) {
@@ -513,11 +535,51 @@ class TokenStore {
     }
   }
 
+  /**
+   * The account to auto-login with after a dead refresh token.
+   *
+   * The password is NEVER persisted. `SENSENOVA_PASSWORD` in the environment
+   * is its only durable source, and that is an explicit opt-in: without an
+   * env password the panel simply asks again when the refresh token dies.
+   * Matches the reference bundle's `readAccount`.
+   * @returns {Promise<{username: string, password: string}|undefined>}
+   */
+  async readAccount() {
+    const username = await this.username();
+    const password = String(process.env[PASSWORD_REF] ?? '');
+    if (username === '' || password.trim() === '') return undefined;
+    return { username, password };
+  }
+
   isFresh(grant) {
     if (grant === undefined || grant === null) return false;
     if (this.rejected.has(grant.accessToken)) return false;
     if (grant.expiresAt === null) return true;
     return grant.expiresAt - Date.now() > this.cfg.tokenSkewSeconds * 1000;
+  }
+
+  async purgeGrant(accessToken) {
+    const backend = this.credentials();
+    if (backend !== null) {
+      try {
+        let onDisk;
+        try {
+          onDisk = parseGrant(await backend.readRecord(RECORD_KEY));
+        } catch {
+          onDisk = undefined;
+        }
+        // If another process already rotated to a different grant, keep theirs.
+        if (onDisk !== undefined && accessToken !== undefined && onDisk.accessToken !== accessToken) {
+          this.cached = onDisk;
+          return;
+        }
+        await backend.deleteRecord(RECORD_KEY).catch(() => {});
+      } catch {
+        // best-effort
+      }
+    }
+    this.cached = undefined;
+    if (accessToken !== undefined) this.rejected.delete(accessToken);
   }
 
   async acquire() {
@@ -527,9 +589,29 @@ class TokenStore {
     if (grant && grant.refreshToken !== '') {
       if (this.inflightRefresh === null) {
         this.inflightRefresh = refresh(grant.refreshToken, this.cfg)
-          .then((next) => this.store(next, grant.accessToken))
-          .catch((error) => {
+          .then((next) => this.store({
+            accessToken: next.accessToken,
+            refreshToken: next.refreshToken,
+            expiresAt: Date.now() + next.expiresIn * 1000,
+          }, grant.accessToken))
+          .catch(async (error) => {
             this.rejected.add(grant.accessToken);
+            if (error?.code === 'refresh_rejected') {
+              // The refresh token is dead for good. If an environment password
+              // is available, auto-login (opt-in, like the reference bundle);
+              // otherwise purge the stored grant so every later acquire() does
+              // not loop on it and the panel asks the user to sign in again.
+              const account = await this.readAccount();
+              if (account !== undefined) {
+                try {
+                  // loginFromEnv stores + caches the fresh grant itself.
+                  return await this.loginFromEnv();
+                } catch {
+                  // auto-login failed; fall through to purge
+                }
+              }
+              await this.purgeGrant(grant.accessToken).catch(() => {});
+            }
             throw error;
           })
           .finally(() => {
@@ -543,7 +625,19 @@ class TokenStore {
   }
 
   async state() {
-    const grant = this.cached ?? await this.readStored();
+    let grant = this.cached ?? await this.readStored();
+    // Proactive renewal: when the stored grant is close to expiry but the
+    // access token is still technically valid, kick a refresh now so opening
+    // the panel does not catch an already-expired token. Failure is not fatal
+    // here — the panel reports the current grant and the poll recovers.
+    if (grant !== undefined && !this.isFresh(grant) && grant.refreshToken !== '' && this.inflightRefresh === null) {
+      try {
+        await this.acquire();
+        grant = this.cached ?? await this.readStored();
+      } catch {
+        // refresh failed (network / rejected); state below reflects the truth
+      }
+    }
     const username = await this.username();
     return {
       loggedIn: grant !== undefined,
@@ -557,6 +651,25 @@ class TokenStore {
   async loginFromAccount(username, password) {
     const result = await login(username, password, this.cfg, this.jwksCache);
     await this.rememberUsername(username);
+    await this.store({
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      expiresAt: Date.now() + result.expiresIn * 1000,
+    });
+    return result;
+  }
+
+  /**
+   * Auto-recover: after a dead refresh token, log in with the stored username
+   * and the ENVIRONMENT password (opt-in via SENSENOVA_PASSWORD). Matches the
+   * reference bundle's login-fallback step.
+   * @returns {Promise<{accessToken: string, refreshToken: string, expiresIn: number}>}
+   */
+  async loginFromEnv() {
+    const account = await this.readAccount();
+    if (account === undefined) throw new Error('no console account is configured');
+    const result = await login(account.username, account.password, this.cfg, this.jwksCache);
+    await this.rememberUsername(account.username);
     await this.store({
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
@@ -700,10 +813,15 @@ async function buildSnapshot(store, quota) {
     };
   } catch (error) {
     const message = error?.message ?? String(error);
+    const refreshDead = error?.code === 'refresh_rejected';
     return {
       ok: false,
       error: message,
-      code: /sign in again|no valid console token/.test(message) ? 'jwt_expired' : 'console_error',
+      code: refreshDead
+        ? 'refresh_rejected'
+        : /sign in again|no valid console token/.test(message)
+          ? 'jwt_expired'
+          : 'console_error',
       auth,
       pollSeconds: store.cfg.pollSeconds,
     };
