@@ -4,6 +4,10 @@ All notable changes to this plugin are documented here. Format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- **DSH 0.3.0-rc.1 compatibility**: declared `engines.dsh` (`>=0.3.0-0 <0.4.0-0`) so the compatibility check keys on the DSH runtime version instead of the peer ranges, and widened the `@deepseek-ai/dsh-*` peer upper bounds from `<0.3` to `<0.4.0-0`. Without this the bundle was refused with `incompatible-version` after the DSH upgrade. (The peer widen is a safety net only — `engines.dsh` alone now decides.)
+
 ### Changed
 
 - Renamed the package from `@local/sensenova-quota` to **`dsh-sensenova-quota`** (unscoped, matching the community naming convention of `dsh-connect-sensenova-token-plan`), so the bundle can be published to npm and installed straight from git. Internal identifiers (`package.json` `name`, `index.js` `NAME`, `client.js` loader `id`/`NS`, `cordis.patch.yml` `name`) were renamed together; the HTTP routes `/api/sensenova-quota/*` are unchanged.

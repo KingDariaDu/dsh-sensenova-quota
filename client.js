@@ -175,9 +175,34 @@ window.__ModuleLoader__.load({
       return best;
     }
 
+    // The candidate selection: `next` wins over `lastUsed`, but an empty `next`
+    // object (the transient frame right after a picker switch, before it carries
+    // the new selection) must not shadow a still-usable `lastUsed` — otherwise
+    // the pill would hide for owned models exactly on the frames a switch
+    // produces. Mirrors the reference bundle's `candidateOf`.
+    function candidateOf(projection) {
+      const p = projection ?? {};
+      const usable = (c) => c !== null && c !== undefined &&
+        (typeof c.provider === 'string' || typeof c.model === 'string');
+      if (usable(p.next)) return p.next;
+      if (usable(p.lastUsed)) return p.lastUsed;
+      return undefined;
+    }
+
+    // Provider ids this plugin owns the quota for. The user's models are
+    // registered under `providers.sensenova` in the profile's llm-pi-ai row,
+    // while the reference bundle registers its own `sensenova-token-plan`
+    // provider; both are SenseNova console quota, so both count.
+    const SENSENOVA_PROVIDER_IDS = new Set(['sensenova', 'sensenova-token-plan']);
+
+    function selectedProviderOf(projection) {
+      const provider = candidateOf(projection)?.provider;
+      return typeof provider === 'string' && provider !== '' ? provider : undefined;
+    }
+
     function selectedModelOf(projection) {
-      const p = projection?.next ?? projection?.lastUsed;
-      return typeof p?.model === 'string' && p.model !== '' ? p.model : undefined;
+      const model = candidateOf(projection)?.model;
+      return typeof model === 'string' && model !== '' ? model : undefined;
     }
 
     // ── Polling hook (mirrors the reference `useRemoteRead`) ────────────────
@@ -436,6 +461,13 @@ window.__ModuleLoader__.load({
     function ComposerUsagePill(props) {
       const { tt, useProjection } = props;
       const projection = (useProjection ?? (() => undefined))('modelSelection');
+      const provider = selectedProviderOf(projection);
+      if (!SENSENOVA_PROVIDER_IDS.has(provider)) {
+        // No SenseNova model is selected (another vendor, or none yet) —
+        // hide the pill entirely. Matches the reference bundle, which only
+        // renders for the provider ids it owns the quota for.
+        return null;
+      }
       const model = selectedModelOf(projection);
       return h(TokenPlanPill, { tt, model });
     }
