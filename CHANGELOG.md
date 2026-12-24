@@ -6,6 +6,7 @@ All notable changes to this plugin are documented here. Format follows [Keep a C
 
 ### Fixed
 
+- **DSH 0.4.0 compatibility**: changed `engines.dsh` to `^0.4.0-alpha.1` (accepts 0.4.0-alpha.1, 0.4.0 and later 0.4.x, rejects 0.5.0) and widened the `@deepseek-ai/dsh-*` peer upper bounds to `<0.5.0-0`. Verified the slot names (`conversation.input.right`, `plugins.bundle.config`, `sidebar.panellist`), the client `__ModuleLoader__` protocol, the credentials service methods and the webServer route API still exist in 0.4.0-alpha.1; no code changes were needed. Bumped the version to 1.0.2.
 - **DSH 0.3.0-rc.1 compatibility**: declared `engines.dsh` (`>=0.3.0-0 <0.4.0-0`) so the compatibility check keys on the DSH runtime version instead of the peer ranges, and widened the `@deepseek-ai/dsh-*` peer upper bounds from `<0.3` to `<0.4.0-0`. Without this the bundle was refused with `incompatible-version` after the DSH upgrade. (The peer widen is a safety net only — `engines.dsh` alone now decides.)
 
 ### Changed
