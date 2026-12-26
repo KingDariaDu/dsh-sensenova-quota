@@ -68,6 +68,24 @@ window.__ModuleLoader__.load({
       'composer.resetAt': '重置于',
       'composer.prefix': '商汤',
       'sidebar.title': '商汤余量',
+      'update.title': '更新',
+      'update.check': '检查更新',
+      'update.checking': '检查中…',
+      'update.checked': '已检查 {time}',
+      'update.installed': '已安装版本',
+      'update.source': '安装源',
+      'update.sourceLinked': '本地链接（link:）',
+      'update.sourceNpm': 'npm 注册表',
+      'update.sourceGithub': 'GitHub',
+      'update.latest': '最新版本 {version}',
+      'update.latestBy': '{version}（{date}）',
+      'update.upToDate': '已是最新版本',
+      'update.newer': '发现新版本 {version}',
+      'update.linkedHint': '此插件以本地链接方式安装，DeepSeek Harness 市场不会为它提供更新；请到 GitHub Release 手动获取新版本后重新指向该目录。',
+      'update.marketHint': '市场接口当前没有提供此安装源的更新信息。',
+      'update.githubChecked': '已对照 GitHub 最新发布 {tag} 检查',
+      'update.error': '检查失败：{error}',
+      'update.unavailable': '当前环境未能读取更新信息。',
     };
     const en = {
       'panel.title': 'SenseNova Token Plan quota',
@@ -113,6 +131,24 @@ window.__ModuleLoader__.load({
       'composer.resetAt': 'Resets',
       'composer.prefix': 'SenseNova',
       'sidebar.title': 'SenseNova quota',
+      'update.title': 'Update',
+      'update.check': 'Check for updates',
+      'update.checking': 'Checking…',
+      'update.checked': 'Checked {time}',
+      'update.installed': 'Installed version',
+      'update.source': 'Source',
+      'update.sourceLinked': 'Local link (link:)',
+      'update.sourceNpm': 'npm registry',
+      'update.sourceGithub': 'GitHub',
+      'update.latest': 'Latest {version}',
+      'update.latestBy': '{version} ({date})',
+      'update.upToDate': 'Up to date',
+      'update.newer': 'New version {version}',
+      'update.linkedHint': 'This plugin is installed as a local link; the DeepSeek Harness market does not offer updates for it. Get a new version from GitHub Releases and re-point the link.',
+      'update.marketHint': 'The market API provides no update information for this install source.',
+      'update.githubChecked': 'Checked against GitHub latest release {tag}',
+      'update.error': 'Check failed: {error}',
+      'update.unavailable': 'Update information is unavailable in this environment.',
     };
 
     // ── Helpers ────────────────────────────────────────────────────────────
@@ -493,6 +529,155 @@ window.__ModuleLoader__.load({
       borderRadius: '8px', padding: '8px 11px',
     };
 
+    // ── Update check (market Update API v1 + GitHub fallback) ─────────────
+    // The market's /dsh-market/api/v1/updates endpoint returns the real status
+    // for npm / github / file-with-online-source installs, but for a `link:`
+    // install it reports { kind: 'linked', latest: null, updateAvailable: false }
+    // and never offers an update. Since this plugin IS installed as a local
+    // link, we additionally resolve the GitHub latest release directly so the
+    // "check for updates" control still has something to say.
+    const MARKET_PKG_NAME = 'dsh-sensenova-quota';
+    const MARKET_UPDATES_URL = '/dsh-market/api/v1/updates';
+    const MARKET_CAPABILITIES_URL = '/dsh-market/api/v1/capabilities';
+    const GITHUB_RELEASES_URL =
+      'https://api.github.com/repos/KingDariaDu/dsh-sensenova-quota/releases/latest';
+
+    async function fetchJson(url, options) {
+      const response = await fetch(url, {
+        headers: { accept: 'application/json', ...(options?.headers || {}) },
+        cache: 'no-store',
+        ...(options || {}),
+      });
+      if (!response.ok) {
+        const err = new Error(`HTTP ${response.status}`);
+        err.status = response.status;
+        try {
+          const body = await response.json().catch(() => null);
+          if (body?.error) err.message = `${err.message}: ${body.error}`;
+        } catch {}
+        throw err;
+      }
+      return response.json().catch(() => null);
+    }
+
+    function formatVersionTag(tag) {
+      return String(tag || '').replace(/^v/, '');
+    }
+
+    async function fetchMarketStatus() {
+      // Feature-detect then query. A missing /api/v1 (older market) must not
+      // make the whole control unusable — it just means "no market support".
+      try {
+        const caps = await fetchJson(MARKET_CAPABILITIES_URL);
+        const features = caps?.features ?? {};
+        if (features.check !== true) {
+          return { source: 'market', supported: false };
+        }
+        const status = await fetchJson(`${MARKET_UPDATES_URL}?name=${encodeURIComponent(MARKET_PKG_NAME)}&force=1`);
+        const pkg = status?.package;
+        if (!pkg) return { source: 'market', supported: true, status: null };
+        return {
+          source: 'market',
+          supported: true,
+          kind: pkg.source ?? null,
+          installed: pkg.installedVersion ?? null,
+          latest: pkg.latestVersion ?? null,
+          updateAvailable: pkg.updateAvailable === true,
+        };
+      } catch (error) {
+        if (error?.status === 401 || error?.status === 404) {
+          return { source: 'market', supported: true, status: null };
+        }
+        throw error;
+      }
+    }
+
+    async function fetchGithubLatest() {
+      const release = await fetchJson(GITHUB_RELEASES_URL);
+      return {
+        tag: release?.tag_name ?? null,
+        version: formatVersionTag(release?.tag_name),
+        name: release?.name ?? null,
+        publishedAt: release?.published_at ?? null,
+      };
+    }
+
+    // ── Update check component ────────────────────────────────────────────
+    function UpdateCheck({ tt }) {
+      const [busy, setBusy] = useState(false);
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState(null);
+
+      const run = useCallback(async () => {
+        setBusy(true);
+        setError(null);
+        const market = await fetchMarketStatus().catch((e) => ({ marketError: e }));
+        let github = null;
+        if (!market || market.marketError) {
+          try {
+            github = await fetchGithubLatest();
+          } catch {}
+        }
+        setResult({ market: market?.marketError ? null : market, github });
+        if (market?.marketError) setError(market.marketError.message);
+        setBusy(false);
+      }, []);
+
+      const market = result?.market ?? null;
+      const github = result?.github ?? null;
+
+      const marketLine =
+        market?.supported === false
+          ? tt('update.marketHint')
+          : market?.kind === 'linked'
+            ? `${tt('update.source')}: ${tt('update.sourceLinked')}`
+            : market?.kind === 'npm'
+              ? `${tt('update.source')}: ${tt('update.sourceNpm')}`
+              : market?.kind === 'github'
+                ? `${tt('update.source')}: ${tt('update.sourceGithub')}`
+                : null;
+
+      const githubLine = github?.tag
+        ? `${tt('update.githubChecked').replace('{tag}', github.tag)}`
+        : null;
+
+      const infoLine = market?.kind === 'linked'
+        ? tt('update.linkedHint')
+        : market?.updateAvailable
+          ? tt('update.newer').replace('{version}', market.latest ?? '')
+          : market?.supported === true
+            ? tt('update.upToDate')
+            : githubLine;
+
+      return h('div', {
+        style: {
+          background: T.bg1, border: `1px solid ${T.border}`, borderRadius: '12px',
+          padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px',
+        },
+      },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+          h('span', { style: { fontSize: '12px', fontWeight: 650 } }, tt('update.title')),
+          h('button', {
+            className: `${CSS_ID}-btn`,
+            style: btnStyle(false, busy),
+            type: 'button', disabled: busy, onClick: () => void run(),
+          },
+            busy ? tt('update.checking') : tt('update.check')),
+        ),
+        result
+          ? h('div', { style: meta() },
+              [
+                marketLine,
+                market?.installed ? `${tt('update.installed')}: v${market.installed}` : null,
+                market?.latest ? `${tt('update.latest').replace('{version}', `v${market.latest}`)}` : null,
+                githubLine,
+                infoLine,
+                error ? tt('update.error').replace('{error}', error) : null,
+              ].filter(Boolean).join(' · '))
+          : null,
+      );
+    }
+
     // ── Plugin config card (login + quota) ─────────────────────────────────
     function AccountForm({ tt, onSaved, onForget, loggedIn, username }) {
       const [user, setUser] = useState(username ?? '');
@@ -631,14 +816,17 @@ window.__ModuleLoader__.load({
           tt('panel.loading'),
         );
       } else if (!loggedIn) {
-        body = h('div', { style: { background: T.bg1, border: `1px solid ${T.border}`, borderRadius: '12px', padding: '16px' } },
-          h(AccountForm, {
-            tt,
-            loggedIn: false,
-            username: auth?.username ?? '',
-            onSaved: () => void load(),
-            onForget: () => void load(),
-          }),
+        body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          h('div', { style: { background: T.bg1, border: `1px solid ${T.border}`, borderRadius: '12px', padding: '16px' } },
+            h(AccountForm, {
+              tt,
+              loggedIn: false,
+              username: auth?.username ?? '',
+              onSaved: () => void load(),
+              onForget: () => void load(),
+            }),
+          ),
+          h(UpdateCheck, { tt }),
         );
       } else {
         body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
@@ -716,6 +904,7 @@ window.__ModuleLoader__.load({
               onForget: () => void load(),
             }),
           ),
+          h(UpdateCheck, { tt }),
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11px', color: T.fg2 } },
             updatedAt
               ? h('span', null, tt('panel.updated').replace('{time}', new Date(updatedAt).toLocaleTimeString()))
